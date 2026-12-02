@@ -1,0 +1,244 @@
+# Loyo — Étape 1 : plan technique
+
+Statut : **proposition, en attente de validation**. Les points marqués ❓ sont soumis à arbitrage (voir §7).
+
+---
+
+## 0. Décisions d'architecture structurantes
+
+| # | Décision | Pourquoi |
+|---|----------|----------|
+| D1 | **Deux couches** : un Swift Package local `LoyoCore` (Foundation seule, aucun SwiftUI/SwiftData) pour tous les calculs purs, et la cible iOS pour SwiftData, PDF, UI, pub. | Les calculs à enjeu (argent, IRL, fiscalité, plafonnement pub) sont testés isolément, vite, sans simulateur — et même sur un runner Linux en CI. |
+| D2 | **Montants en centimes `Int`** (type `Money` dans LoyoCore), jamais de `Double`. Arrondi au centime « demi vers le haut ». Taux en points de base (`375` = 3,75 %), IRL en centièmes (`14577` = 145,77). | Aucune erreur d'arrondi ; types simples, parfaitement supportés par CloudKit. |
+| D3 | **Énumérations stockées en `String`** (`kindRaw`) + propriété calculée typée. | Compatibles `#Predicate`, robustes aux ajouts de cas, sans casse CloudKit. |
+| D4 | **Règles CloudKit** : toutes les propriétés ont une valeur par défaut ou sont optionnelles, toutes les relations sont optionnelles avec inverse explicite, aucun `.unique`, aucune règle `.deny`. `VersionedSchema` + `SchemaMigrationPlan` dès la v1. | Une fois en production, le schéma CloudKit n'accepte que des ajouts : il faut le figer soigneusement maintenant. |
+| D5 | **Pièces jointes** dans une entité `Attachment` avec `@Attribute(.externalStorage) var data: Data?` (synchronisée par CloudKit sous forme d'asset). Images recompressées (JPEG, 2 000 px max). PDF générés **non stockés** par défaut (régénérables à la demande), sauf documents signés. | Évite de gérer à la main un conteneur iCloud Drive (conflits, téléchargements à la demande) tout en respectant « fichiers synchronisés iCloud ». Écart léger avec le §2 du cahier des charges, à valider. |
+| D6 | **Échéances générées à la volée**, de façon idempotente : à l'ouverture de l'app et en tâche de fond (`BGAppRefreshTask`), jusqu'au mois courant + 1. Clé applicative `periodKey = "2026-12"` par bail ; fusion des doublons après synchronisation (on garde celle qui porte des paiements). | Pas de contrainte `unique` possible avec CloudKit ; deux appareils peuvent générer la même échéance. |
+| D7 | **Imputation** : entité de liaison `Allocation` (paiement ↔ échéance ↔ montant). Le statut d'une échéance est **calculé** (à venir / payé / partiel / en retard / impayé), pas stocké. | Un paiement peut solder plusieurs échéances et une échéance recevoir plusieurs paiements ; pas d'état incohérent après sync. |
+| D8 | **Lots** : relation réflexive `Property.parent` / `Property.lots` (un bien de type « immeuble » contient des lots, qui sont eux-mêmes des biens). Pas d'entité `Lot` distincte. | Un bail pointe toujours vers un `Property` ; aucune logique dupliquée. |
+| D9 | **Paramètres fiscaux versionnés par année** (`Resources/Tax/2025.json`, `2026.json`) : seuils, abattements, numéros de ligne 2044. | Mise à jour annuelle sans toucher au code. |
+| D10 | **Widget** : l'app écrit un instantané JSON (montants agrégés, sans noms) dans l'App Group ; le widget le lit. | Le widget n'ouvre pas la base SwiftData/CloudKit (évite accès concurrents et lenteurs). |
+| D11 | **Préférences** : `@AppStorage` pour les réglages propres à l'appareil (Face ID, compteurs pub) ; `NSUbiquitousKeyValueStore` pour les préférences à synchroniser (jour d'échéance par défaut, envoi auto des quittances). | Pas de pollution du modèle SwiftData. |
+| D12 ❓ | **Projet Xcode généré par XcodeGen** (`project.yml` versionné). | Diffs lisibles, pas de conflits `.pbxproj`, et je peux produire le projet sans Mac. Outil de développement uniquement, pas une dépendance de l'app. |
+
+---
+
+## 1. Arborescence
+
+```
+Loyo/
+├─ project.yml                    # XcodeGen (D12)
+├─ Config/
+│  ├─ Debug.xcconfig              # ID AdMob de test
+│  ├─ Release.xcconfig            # ID AdMob réels (non versionnés → Secrets.xcconfig ignoré par git)
+│  └─ Loyo.entitlements           # iCloud/CloudKit, App Group, Push (requis par CloudKit)
+├─ Packages/
+│  └─ LoyoCore/                   # D1 — Foundation seule
+│     ├─ Sources/LoyoCore/
+│     │  ├─ Money/                # Money, arrondis, formatage « 1 234,56 € »
+│     │  ├─ Calendar/             # Period, jj/mm/aaaa, jours ouvrés, fin de mois
+│     │  ├─ Rent/                 # RentScheduleCalculator, ProrataCalculator, DueStatusResolver, AllocationEngine
+│     │  ├─ IRL/                  # IRLRevisionCalculator, DPE freeze rules
+│     │  ├─ Charges/              # ChargeSettlementCalculator
+│     │  ├─ Tax/                  # Form2044Builder, MicroFoncierComparator, MicroBICComparator, TaxParameters
+│     │  ├─ Loan/                 # AmortizationSchedule
+│     │  ├─ Yield/                # rendement brut/net, cash-flow
+│     │  └─ Ads/                  # AdFrequencyPolicy (plafonnement pur, horloge injectée)
+│     └─ Tests/LoyoCoreTests/     # Swift Testing
+├─ App/
+│  ├─ LoyoApp.swift
+│  ├─ AppContainer.swift          # ModelContainer (CloudKit), injection des services
+│  └─ RootView.swift              # onboarding / verrou / TabView
+├─ Models/                        # SwiftData (§2) + LoyoSchemaV1, migration plan
+├─ Services/
+│  ├─ PDFService/                 # PDFRenderer commun + un générateur par document
+│  ├─ RentScheduler/              # pont SwiftData ↔ LoyoCore, dédoublonnage
+│  ├─ IRLService/                 # table embarquée + saisie manuelle
+│  ├─ TaxService/
+│  ├─ NotificationService/
+│  ├─ MailService/                # MFMailCompose + feuille de partage
+│  ├─ ScanService/                # VisionKit
+│  ├─ AdManager/                  # @Observable singleton, BannerAdView, NativeAdCard, consentement UMP/ATT
+│  ├─ StoreService/               # StoreKit 2, remove_ads
+│  ├─ SecurityService/            # LocalAuthentication
+│  ├─ ExportService/              # JSON, CSV, ZIP
+│  └─ DemoData/                   # #if DEBUG
+├─ Features/
+│  ├─ Dashboard/  Properties/  Tenants/  Leases/  Payments/  Expenses/
+│  ├─ Documents/  Inspections/  Inventory/  Taxes/  Settings/  Onboarding/
+├─ Shared/
+│  ├─ Components/                 # MoneyField, DateField, SignaturePad, AttachmentPicker, EmptyState…
+│  ├─ Extensions/
+│  └─ Formatters/
+├─ Resources/
+│  ├─ IRL.json
+│  ├─ Tax/2025.json, 2026.json
+│  ├─ PDFTemplates/               # textes juridiques (FR), clauses
+│  ├─ Localizable.xcstrings
+│  ├─ PrivacyInfo.xcprivacy
+│  └─ Assets.xcassets
+├─ Widget/                        # WidgetKit
+├─ Tests/                         # tests de la cible iOS (mapping SwiftData, dédoublonnage, PDF smoke tests)
+├─ StoreKit/Loyo.storekit         # configuration StoreKit locale pour tests
+└─ docs/  (PLAN.md, privacy-policy.md, app-store.md, app-ads.txt)
+```
+
+---
+
+## 2. Modèle de données final (SwiftData, `LoyoSchemaV1`)
+
+Champs communs aux entités principales : `id: UUID`, `createdAt`, `updatedAt`, `isArchived` (archivage plutôt que suppression).
+Montants = `Int` centimes. Relations : toutes optionnelles côté Swift ; « → » = to-one, « ⇉ » = to-many. Règle de suppression indiquée entre crochets.
+
+### Acteurs
+**Landlord (Bailleur)** — `kindRaw` (particulier/SCI), `displayName`, `companyName?`, `siren?`, `street`, `postalCode`, `city`, `email`, `phone`, `signature: Attachment?`, `logo: Attachment?`
+⇉ `properties` [nullify]
+
+**Tenant (Locataire)** — `civilityRaw`, `firstName`, `lastName`, `birthDate?`, `birthPlace?`, `email`, `phone`, `previousAddress`, `notes`
+⇉ `leases` (n-n) [nullify] · ⇉ `guarantors` [cascade] · ⇉ `attachments` (pièces du dossier, typées) [cascade]
+Complétude du dossier = calculée à partir de la liste des pièces autorisées (décret n° 2015-1437) : identité, domicile, activité, ressources.
+
+**Guarantor (Garant)** — `kindRaw` (personne physique / Visale / organisme), `firstName`, `lastName`, `organizationName?`, `visaleNumber?`, `email`, `phone`, `street`, `postalCode`, `city`
+→ `tenant` · → `lease?` · ⇉ `attachments` [cascade]
+
+### Patrimoine
+**Property (Bien)** — `name`, `kindRaw` (appartement, maison, parking, local, garage, immeuble), `street`, `postalCode`, `city`, `surface` (m², `Double`), `rooms`, `isFurnished`, `acquisitionDate?`, `acquisitionPrice`, `notaryFees`, `dpeClassRaw?` (A–G), `dpeDate?`, `isRentControlled` (zone d'encadrement), `notes`
+→ `owner: Landlord?` · → `parent: Property?` · ⇉ `lots` [nullify] · ⇉ `leases` [cascade] · ⇉ `expenses` [cascade] · ⇉ `loans` [cascade] · ⇉ `documents` [cascade] · ⇉ `interventions` [cascade] · ⇉ `photos` [cascade]
+
+**Loan (Prêt)** — `bankName`, `principal`, `rateBasisPoints`, `durationMonths`, `startDate`, `monthlyPayment` (saisie ou calculée), `insuranceMonthly`, `fees`
+→ `property`. Tableau d'amortissement **calculé** par LoyoCore (non stocké) → alimente la ligne 250 de la 2044.
+
+### Location
+**Lease (Bail)** — `kindRaw` (vide, meublé, mobilité, étudiant, parking, autre ❓), `startDate`, `durationMonths`, `rentAmount` (HC), `chargesAmount`, `chargesModeRaw` (provision/forfait), `depositAmount`, `dueDay` (1–28), `paymentTimingRaw` (à échoir / terme échu), `paymentMethodRaw`, `irlQuarterKey` (« 2025-T2 »), `irlValue`, `revisionMonthDay`, `statusRaw` (actif/préavis/terminé), `noticeDate?`, `endDate?`, `referenceRent?` / `rentSupplement?` (encadrement), `notes`
+→ `property` · ⇉ `tenants` (n-n) · ⇉ `guarantors` · ⇉ `dues` [cascade] · ⇉ `revisions` [cascade] · ⇉ `settlements` [cascade] · ⇉ `inspections` [cascade] · ⇉ `inventoryItems` [cascade] · ⇉ `documents` [nullify]
+
+**RentDue (Échéance)** — `periodKey` (« 2026-12 »), `periodStart`, `periodEnd`, `dueDate`, `rentAmount`, `chargesAmount`, `isProrated`, `isDeclaredUnpaid`, `receiptNumber?`
+→ `lease` · ⇉ `allocations` [cascade] · ⇉ `reminders` [cascade]
+Calculés : `totalDue`, `paidAmount`, `status`.
+
+**Payment (Paiement)** — `amount`, `date`, `methodRaw`, `payerName`, `note`
+⇉ `allocations` [cascade]
+
+**Allocation (Imputation)** — `amount` → `payment` · → `due`
+
+**RentRevision (Révision)** — `effectiveDate`, `oldRent`, `newRent`, `oldIRLKey`, `oldIRLValue`, `newIRLKey`, `newIRLValue`, `statusRaw` (proposée/appliquée/abandonnée), `wasFrozenByDPE` → `lease`
+
+**ChargeSettlement (Régularisation)** — `periodStart`, `periodEnd`, `provisionsReceived`, `actualCharges`, `balance` (calculé et figé à la validation), `statusRaw` → `lease` · ⇉ `expenses` (dépenses récupérables prises en compte)
+
+**Reminder (Relance)** — `levelRaw` (amiable/ferme/mise en demeure), `date`, `sentToGuarantor`, `amountClaimed` → `due` (+ possibilité de regrouper plusieurs échéances via `dues` n-n)
+
+### Dépenses & travaux
+**Expense (Dépense)** — `label`, `categoryRaw`, `amount`, `date`, `supplier`, `isRecoverable`, `taxYear` (dérivé de la date, modifiable)
+→ `property` · → `lease?` · → `receipt: Attachment?` · → `settlement?` · → `intervention?`
+Catégories (mappées sur la 2044 via `Tax/AAAA.json`) : frais de gestion / honoraires (l. 221), assurance PNO et loyers impayés (l. 223), travaux de réparation, entretien, amélioration (l. 224), charges récupérables non récupérées au départ du locataire (l. 225), taxe foncière hors TEOM (l. 227), provisions de copropriété (l. 229) et régularisation N-1 (l. 230), intérêts et frais d'emprunt (l. 250), charges récupérables (eau, TEOM, entretien parties communes… non déductibles, utilisées pour la régularisation), dépenses non déductibles (construction, agrandissement, capital). *Numéros de ligne à revérifier chaque année.*
+
+**Intervention (Travaux)** — `title`, `details`, `contractorName`, `contractorPhone`, `estimatedCost`, `actualCost`, `statusRaw` (à faire/en cours/terminé), `date` → `property` · ⇉ `photos` · → `expense?` (créée à la clôture)
+
+### Documents & états des lieux
+**Attachment (Pièce jointe)** — `data` (externalStorage), `fileName`, `mimeType`, `kindRaw` (photo, identité, justificatif de revenus, facture, signature, PDF…), `createdAt`. Inverses optionnels vers chaque propriétaire possible.
+
+**Document** — `kindRaw` (bail, quittance, reçu, avis d'échéance, état des lieux, inventaire, diagnostic, assurance, courrier, attestation, autre), `title`, `date`, `expiryDate?`, `isSigned` → `file: Attachment?` · → `property?` · → `tenant?` · → `lease?`
+
+**Inspection (État des lieux)** — `kindRaw` (entrée/sortie), `date`, `generalComment`, `meterReadings` (eau, électricité, gaz — champs dédiés), `keysCount`, `landlordSignature`/`tenantSignature: Attachment?`, `signedAt?` → `lease` · → `entryInspection?` (pour la sortie) · ⇉ `rooms` [cascade]
+**InspectionRoom** — `name`, `sortIndex` ⇉ `items` [cascade]
+**InspectionItem** — `name`, `conditionRaw` (neuf/bon/usé/mauvais), `comment`, `sortIndex` ⇉ `photos`
+(`sortIndex` obligatoire : CloudKit ne préserve pas l'ordre des relations.)
+
+**InventoryItem (Inventaire meublé)** — `roomName`, `label`, `quantity`, `conditionRaw`, `isMandatoryItem`, `sortIndex` → `lease` (ou `property` pour le modèle de base). Liste minimale pré-remplie selon le décret n° 2015-981 du 31 juillet 2015.
+
+**IRLIndex** — `quarterKey`, `year`, `quarter`, `value`, `publishedOn?`, `isUserEntered`. Amorcé depuis `IRL.json`, complété manuellement (dédoublonnage par `quarterKey`).
+
+---
+
+## 3. Écrans
+
+**Barre d'onglets** : Accueil · Biens · Loyers ❓ · Documents · Réglages
+
+### Premier lancement
+1. Onboarding — 3 écrans (gratuit et illimité / vos données restent dans votre iCloud / quittances en un geste). *Aucune pub.*
+2. Assistant premier bail — Bailleur → Bien → Locataire → Bail (loyer, charges, jour d'échéance, IRL) → **aperçu de la première quittance PDF** (effet « waouh »). Possibilité de passer.
+3. Consentement — formulaire UMP, puis pré-écran explicatif, puis invite ATT.
+
+### Accueil
+- Cartes : encaissé / attendu du mois, impayés en cours, cash-flow du mois.
+- Alertes (retards, révision à faire, fin de bail, DPE G/F, diagnostic/assurance expirés).
+- Prochaines échéances : balayage « Encaissé » (1 geste) ou toucher → feuille de paiement pré-remplie → « Valider » (2 gestes) → proposition d'envoi de la quittance.
+- Graphique 12 mois (attendu vs encaissé) ; accès au bilan fiscal de l'année.
+- Une carte native « Sponsorisé » au maximum.
+
+### Biens (sélecteur Biens | Locataires)
+- Liste des biens (bannière) → **Fiche bien** : infos, DPE, bail en cours, loyers, dépenses, prêts, travaux, documents, rendement brut/net, lots.
+- Formulaires : bien, prêt, travaux.
+- Liste des locataires (bannière) → **Fiche locataire** : coordonnées, dossier (pièces + complétude, scan), garants, baux, historique de paiements.
+- **Bail** : assistant de création (bien, locataires, garants, conditions financières, IRL) → **Fiche bail** : échéances, révisions, régularisations, relances, états des lieux, inventaire, documents, préavis/fin de bail (solde de tout compte, restitution du dépôt).
+
+### Loyers (sélecteur Échéances | Paiements | Dépenses | Bilan ❓)
+- Échéances par mois, filtres (statut, bien) (bannière) → **détail échéance** : imputations, quittance / reçu partiel, avis d'échéance, relances.
+- Feuille de saisie paiement (total/partiel, imputation automatique sur les plus anciennes échéances, modifiable).
+- Quittances groupées (période → ZIP).
+- Paiements (bannière). Dépenses (bannière) + formulaire + scan du justificatif.
+- Bilan : journal recettes/dépenses par bien et par année, 2044 ligne à ligne, comparateur micro-foncier / réel, récapitulatif micro-BIC / LMNP, exports CSV/PDF.
+- Révision IRL (depuis la fiche bail ou l'alerte) : calcul, blocage DPE F/G, courrier PDF.
+- Régularisation des charges : sélection des dépenses récupérables, solde, décompte PDF.
+
+### Documents
+- Bibliothèque filtrable (type, bien, locataire, expirant bientôt) (bannière).
+- Menu « Générer » : bail (vide, meublé, parking), état des lieux, inventaire, attestation de loyer, reçu du dépôt, solde de tout compte, courriers.
+- **État des lieux** : pièces → éléments → état/photos → signatures ; comparaison entrée/sortie. *Aucune pub.*
+- Écran de signature (PencilKit). *Aucune pub.*
+- Scanner (VisionKit).
+
+### Réglages
+Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto des quittances, notifications, Face ID / Touch ID, table IRL, export complet (JSON + PDF), suppression de toutes les données, confidentialité et consentement pub (rouvrir UMP), « Supprimer les publicités » / restaurer, mentions légales, données de démo (Debug).
+
+### Autres surfaces
+Écran de verrouillage biométrique (sans pub) · Widget petit (encaissé/attendu) et moyen (+ nombre et montant des impayés).
+
+---
+
+## 4. Publicité — matrice d'emplacement
+
+| Surface | Bannière | Natif | Interstitiel | Récompensée |
+|---|---|---|---|---|
+| Listes (biens, locataires, échéances, paiements, dépenses, documents) | ✅ | — | — | — |
+| Accueil | — | ✅ (1 max) | — | — |
+| Après génération/envoi d'un PDF | — | — | ✅ (≥ 5 min d'écart, ≤ 3/jour, jamais au lancement) | — |
+| Réglages → « Masquer 24 h » | — | — | — | ✅ |
+| Saisie, signature, état des lieux, verrou, onboarding, aperçus PDF | ❌ | ❌ | ❌ | ❌ |
+
+`AdFrequencyPolicy` (LoyoCore, horloge injectée, testé) décide ; `AdManager` exécute. Aucune donnée métier n'atteint le SDK (pas de ciblage par mots-clés, pas de `contentURL`).
+
+---
+
+## 5. Points juridiques et fiscaux intégrés (à revérifier avant publication)
+
+- **Quittance** (art. 21 loi 89) : gratuite, détaille loyer et charges ; paiement partiel → **reçu**, pas de quittance.
+- **Révision IRL** : nécessite une clause au bail ; **non rétroactive** — si le bailleur ne la demande pas dans l'année suivant la date de révision, il y renonce pour cette année. Le rappel et le courrier en tiennent compte.
+- **DPE** : gel des loyers des logements F et G (révision, relocation, renouvellement) ; logements G interdits à la location depuis le 1ᵉʳ janvier 2025 (nouveaux baux et renouvellements), F à partir de 2028 → alerte bloquante.
+- **Dépôt de garantie** : 1 mois HC (vide), 2 mois (meublé), interdit en bail mobilité ; restitution sous 1 ou 2 mois, majoration de 10 % du loyer mensuel par mois de retard → contrôles dans le formulaire de bail et dans le solde de tout compte.
+- **Encadrement des loyers** : champs loyer de référence / complément de loyer, saisis manuellement (pas de base embarquée en V1).
+- **Micro-foncier** : recettes ≤ 15 000 €, abattement 30 %. **Réel** : déficit foncier imputable sur le revenu global dans la limite de 10 700 € (hors intérêts d'emprunt).
+- **Meublé** : micro-BIC location meublée longue durée (abattement et seuil selon l'année) ; LMNP réel : récapitulatif uniquement, mention de la réintégration des amortissements dans la plus-value.
+- Mentions systématiques : « ne remplace pas un conseil juridique / fiscal ».
+
+---
+
+## 6. Contraintes et risques identifiés
+
+1. **Compilation iOS** : cet environnement de travail est sous Linux, sans Xcode. Le code iOS sera compilé et testé sur ton Mac (ou en CI macOS). `LoyoCore` pourrait être testé ici si l'accès au serveur de téléchargement Swift est autorisé dans l'environnement.
+2. **CloudKit** : nécessite un compte Apple Developer payant, un conteneur `iCloud.<bundle-id>` et le déploiement du schéma en production avant publication. Résolution de conflits « dernier écrit gagne » → D6/D7 limitent les effets.
+3. **AdMob** : nécessite un compte AdMob, les ID d'app et de blocs, et un site web pour `app-ads.txt` (une page GitHub Pages suffit).
+4. **SwiftData sur iOS 17** : plusieurs défauts connus (prédicats sur relations optionnelles, sync) corrigés en iOS 18 ❓.
+5. **Modèles juridiques** : je rédige des modèles fidèles au décret n° 2015-587, mais une relecture par un professionnel avant publication reste recommandée.
+
+---
+
+## 7. Questions ouvertes (réponses par défaut proposées)
+
+1. **Environnement de build** — As-tu un Mac avec Xcode 26 ? Je propose XcodeGen (D12). *Défaut : oui, XcodeGen.*
+2. **Identité** — Nom de l'app « Loyo » ? Bundle ID (ex. `fr.<toi>.loyo`) et conteneur `iCloud.fr.<toi>.loyo` ? *Défaut : placeholders dans `project.yml`, à remplacer.*
+3. **iOS minimum** — 17 (cahier des charges) ou 18 (SwiftData nettement plus fiable, part de marché d'iOS 17 désormais marginale) ? *Défaut proposé : 18.*
+4. **Onglet « Loyers »** — le renommer « Finances » (Échéances | Paiements | Dépenses | Bilan) pour y loger dépenses et fiscalité ? *Défaut : « Finances ».*
+5. **Bail commercial** — hors loi de 1989 et complexe : je propose de garder un type « Autre / commercial » pour le suivi des loyers, **sans modèle PDF** de bail. *Défaut : oui.*
+6. **Pièces jointes** — stockage via SwiftData `externalStorage` (D5) plutôt que fichiers iCloud Drive ? *Défaut : oui.*
+7. **Prix `remove_ads`** — *Défaut : 6,99 €.*
