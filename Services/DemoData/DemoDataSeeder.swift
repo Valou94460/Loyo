@@ -133,14 +133,13 @@ enum DemoDataSeeder {
             let monthsAgo = thisMonth.months(since: period)
 
             if lease === flatLease {
-                // Léa paie toujours, sauf le mois en cours (retard).
-                guard monthsAgo > 0 else { continue }
+                // Léa paie toujours dans les jours qui suivent l'échéance.
                 pay(due, due.totalDue, on: dueDay.adding(days: monthsAgo % 3), method: .transfer, lease: lease)
             } else if lease === studioLease {
                 // Hugo : aide au logement versée directement au bailleur + complément.
-                if monthsAgo == 0 { continue } // mois en cours : en retard
                 let housingAid = min(Money(euros: 180), due.totalDue)
                 pay(due, housingAid, on: dueDay.adding(days: 4), method: .housingAid, lease: lease)
+                if monthsAgo == 0 { continue } // mois en cours : complément pas encore reçu
                 let rest = due.totalDue - housingAid
                 if monthsAgo == 1 {
                     // Mois dernier : paiement partiel.

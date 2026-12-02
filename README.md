@@ -3,6 +3,14 @@
 Application iOS gratuite de gestion locative pour propriétaires bailleurs particuliers.
 Données sur l'appareil et dans l'iCloud privé de l'utilisateur, sans serveur.
 
+<p align="center">
+  <img src="docs/screenshots/accueil.png" width="230">
+  <img src="docs/screenshots/biens.png" width="230">
+  <img src="docs/screenshots/finances.png" width="230">
+</p>
+
+<p align="center"><sub>Maquettes des écrans — voir <a href="docs/screenshots/README.md">tous les aperçus</a>.</sub></p>
+
 ## Prérequis
 
 - Mac avec Xcode 26 (SDK iOS 18 minimum)
