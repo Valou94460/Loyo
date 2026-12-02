@@ -1,0 +1,22 @@
+# Xcode (projet généré par XcodeGen)
+*.xcodeproj
+*.xcworkspace
+!Packages/**/*.xcworkspace
+xcuserdata/
+DerivedData/
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Configuration locale et secrets
+Config/Local.xcconfig
+Config/Secrets.xcconfig
+
+# Fichiers générés par XcodeGen
+App/Info.plist
+Config/Loyo.entitlements
+
+.DS_Store

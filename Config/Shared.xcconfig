@@ -1,0 +1,8 @@
+// Réglages communs. Pour signer l'app avec votre compte, copiez Local.xcconfig.example
+// en Local.xcconfig (non versionné) et renseignez votre Team ID et votre identifiant d'app.
+
+// Identifiant de l'app (le conteneur iCloud sera iCloud.<identifiant>). À remplacer par le vôtre.
+LOYO_BUNDLE_ID = fr.loyo.app
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

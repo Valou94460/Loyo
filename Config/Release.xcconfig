@@ -1,0 +1,4 @@
+#include "Shared.xcconfig"
+
+// Les identifiants AdMob réels seront lus depuis Secrets.xcconfig (non versionné) à l'étape « Publicité ».
+#include? "Secrets.xcconfig"

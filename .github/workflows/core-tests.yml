@@ -1,0 +1,17 @@
+name: Tests LoyoCore
+
+on:
+  push:
+    paths: ["Packages/LoyoCore/**", ".github/workflows/core-tests.yml"]
+  pull_request:
+    paths: ["Packages/LoyoCore/**"]
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests (Swift Testing)
+        working-directory: Packages/LoyoCore
+        run: swift test

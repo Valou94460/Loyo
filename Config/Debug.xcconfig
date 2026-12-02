@@ -1,0 +1,3 @@
+#include "Shared.xcconfig"
+
+// Les identifiants AdMob de test seront ajoutés à l'étape « Publicité ».
