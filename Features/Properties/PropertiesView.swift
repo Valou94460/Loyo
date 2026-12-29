@@ -63,75 +63,81 @@ private struct PropertyList: View {
     }
 }
 
-/// Carte d'un bien : dégradé selon le type, pictogramme en filigrane, loyer et occupation.
+/// Carte d'un bien : pictogramme, adresse, DPE, puis locataire et loyer.
 struct PropertyCard: View {
     let property: RentalProperty
 
     var body: some View {
-        GradientCard(gradient: LoyoGradient.property(property.kind), watermark: property.kind.symbol) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(property.kind.label.uppercased())
-                            .font(.caption2.weight(.bold))
-                            .tracking(1.2)
-                            .opacity(0.8)
-                        Text(property.name)
-                            .font(.title3.weight(.bold))
-                            .lineLimit(2)
-                        if !property.fullAddress.isEmpty {
-                            Text(property.fullAddress)
-                                .font(.footnote)
-                                .opacity(0.85)
-                                .lineLimit(1)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                IconTile(systemImage: property.kind.symbol)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(property.kind.label)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text(property.name)
+                        .font(.headline)
+                        .lineLimit(2)
+                    if !property.fullAddress.isEmpty {
+                        Text(property.fullAddress)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    HStack(spacing: 6) {
+                        if property.surface > 0 {
+                            Tag(text: "\(property.surface.formatted(.number.precision(.fractionLength(0...1)))) m²")
+                        }
+                        if property.rooms > 0 {
+                            Tag(text: property.rooms == 1 ? String(localized: "1 pièce") : String(localized: "\(property.rooms) pièces"))
+                        }
+                        if property.isFurnished {
+                            Tag(text: String(localized: "Meublé"), systemImage: "sofa")
                         }
                     }
-                    Spacer(minLength: 8)
-                    if let energyClass = property.energyClass {
-                        EnergyBadge(energyClass: energyClass)
-                    }
+                    .padding(.top, 8)
                 }
-
-                HStack(spacing: 6) {
-                    if property.surface > 0 {
-                        Chip(text: "\(property.surface.formatted(.number.precision(.fractionLength(0...1)))) m²")
-                    }
-                    if property.rooms > 0 {
-                        Chip(text: property.rooms == 1 ? String(localized: "1 pièce") : String(localized: "\(property.rooms) pièces"))
-                    }
-                    if property.isFurnished {
-                        Chip(text: String(localized: "Meublé"), systemImage: "sofa.fill")
-                    }
+                Spacer(minLength: 8)
+                if let energyClass = property.energyClass {
+                    EnergyBadge(energyClass: energyClass)
                 }
+            }
+            .padding(16)
 
-                Divider().overlay(.white.opacity(0.3))
+            Divider().overlay(Color.loyoLine)
 
+            Group {
                 if let lease = property.currentLease {
-                    HStack {
+                    HStack(spacing: 10) {
+                        InitialsAvatar(initials: lease.tenants?.first?.initials ?? "?", size: 32)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(lease.tenantNames)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.subheadline.weight(.medium))
                                 .lineLimit(1)
                             Text(lease.kind.label)
                                 .font(.caption)
-                                .opacity(0.8)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(lease.monthlyTotal.formatted)
-                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
                             Text("par mois CC")
                                 .font(.caption2)
-                                .opacity(0.8)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 } else {
-                    Label("Vacant", systemImage: "key.horizontal")
-                        .font(.subheadline.weight(.semibold))
+                    Label("Vacant", systemImage: "key")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
+        .loyoCard(padding: 0)
         .accessibilityElement(children: .combine)
     }
 }
@@ -141,17 +147,12 @@ struct EnergyBadge: View {
     let energyClass: EnergyClass
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text("DPE")
-                .font(.system(size: 9, weight: .heavy, design: .rounded))
-            Text(energyClass.label)
-                .font(.system(.title3, design: .rounded, weight: .black))
-        }
-        .foregroundStyle(energyClass == .d || energyClass == .e ? Color.black.opacity(0.8) : .white)
-        .frame(width: 44, height: 48)
-        .background(energyClass.tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.6), lineWidth: 1.5) }
-        .accessibilityLabel("Classe énergie \(energyClass.label)")
+        Text(energyClass.label)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(energyClass == .d || energyClass == .e ? Color.black.opacity(0.75) : .white)
+            .frame(width: 30, height: 30)
+            .background(energyClass.tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .accessibilityLabel("Classe énergie \(energyClass.label)")
     }
 }
 
@@ -163,7 +164,7 @@ struct EmptyStateCard: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            IconTile(systemImage: systemImage, size: 64)
+            IconTile(systemImage: systemImage, size: 56)
             Text(title)
                 .font(.headline)
             Text(message)
@@ -173,7 +174,7 @@ struct EmptyStateCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .glassCard()
+        .loyoCard()
     }
 }
 

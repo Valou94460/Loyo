@@ -44,13 +44,6 @@ struct FinancesView: View {
     }
 }
 
-/// Fond de ligne « verre » pour les listes.
-struct GlassRowBackground: View {
-    var body: some View {
-        Rectangle().fill(.ultraThinMaterial)
-    }
-}
-
 // MARK: - Échéances
 
 private struct DuesList: View {
@@ -73,7 +66,7 @@ private struct DuesList: View {
                     Section {
                         ForEach(group.value) { due in
                             DueListRow(due: due, today: today)
-                                .listRowBackground(GlassRowBackground())
+                                .listRowBackground(Color.loyoSurface)
                         }
                     } header: {
                         MonthHeader(key: group.key, dues: group.value)
@@ -138,7 +131,7 @@ private struct DueListRow: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 4) {
                 Text(due.totalDue.formatted)
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                 StatusPill(status: status.display)
                 if status == .partial || (status == .unpaid && due.paidAmount.isPositive) {
@@ -168,7 +161,7 @@ private struct PaymentsList: View {
         } else {
             List(payments) { payment in
                 HStack(spacing: 12) {
-                    IconTile(systemImage: payment.method.symbol, gradient: LoyoGradient.property(.commercial), size: 38)
+                    IconTile(systemImage: payment.method.symbol, tint: .loyoPaid, size: 38)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(payment.lease?.tenantNames ?? String(localized: "Paiement"))
                             .font(.subheadline.weight(.semibold))
@@ -179,12 +172,12 @@ private struct PaymentsList: View {
                     }
                     Spacer()
                     Text("+\(payment.amount.formatted)")
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(Color.loyoPaid)
                 }
                 .accessibilityElement(children: .combine)
-                .listRowBackground(GlassRowBackground())
+                .listRowBackground(Color.loyoSurface)
             }
             .listStyle(.insetGrouped)
         }
@@ -206,7 +199,7 @@ private struct ExpensesList: View {
         } else {
             List(expenses) { expense in
                 HStack(spacing: 12) {
-                    IconTile(systemImage: expense.category.symbol, gradient: LoyoGradient.expense(expense.category), size: 38)
+                    IconTile(systemImage: expense.category.symbol, tint: expense.category.tint, size: 38)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(expense.label)
                             .font(.subheadline.weight(.semibold))
@@ -222,16 +215,16 @@ private struct ExpensesList: View {
                         } else if expense.isRecoverable {
                             Text("Récupérable sur le locataire")
                                 .font(.caption2.weight(.medium))
-                                .foregroundStyle(Color.loyoTeal)
+                                .foregroundStyle(Color.loyoPaid)
                         }
                     }
                     Spacer()
                     Text("-\(expense.amount.formatted)")
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
-                .listRowBackground(GlassRowBackground())
+                .listRowBackground(Color.loyoSurface)
             }
             .listStyle(.insetGrouped)
         }
@@ -243,16 +236,16 @@ private struct ExpensesList: View {
 private struct TaxSummaryPlaceholder: View {
     var body: some View {
         ScrollView {
-            GradientCard(gradient: LoyoGradient.property(.building), watermark: "doc.text.magnifyingglass") {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Bilan fiscal")
-                        .font(.title2.weight(.bold))
-                    Text("Journal des recettes et dépenses, aide à la déclaration 2044, comparateur micro-foncier / réel et récapitulatif LMNP.")
-                        .font(.subheadline)
-                        .opacity(0.9)
-                    Chip(text: String(localized: "Bientôt disponible"), systemImage: "sparkles")
-                }
+            VStack(alignment: .leading, spacing: 10) {
+                IconTile(systemImage: "doc.text.magnifyingglass", size: 44)
+                Text("Bilan fiscal")
+                    .font(.title3.weight(.semibold))
+                Text("Journal des recettes et dépenses, aide à la déclaration 2044, comparateur micro-foncier / réel et récapitulatif LMNP.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Tag(text: String(localized: "Bientôt disponible"), systemImage: "clock")
             }
+            .loyoCard()
             .padding(16)
         }
     }

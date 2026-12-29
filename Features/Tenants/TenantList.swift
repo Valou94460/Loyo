@@ -36,7 +36,7 @@ private struct TenantRow: View {
             $0.remaining.isPositive && LocalDate($0.dueDate) < today
         }
         HStack(spacing: 14) {
-            InitialsAvatar(initials: tenant.initials, size: 50)
+            InitialsAvatar(initials: tenant.initials, size: 44)
             VStack(alignment: .leading, spacing: 4) {
                 Text(tenant.formalName)
                     .font(.headline)
@@ -66,7 +66,7 @@ private struct TenantRow: View {
                     let worst: DueStatus = openDues.contains { $0.status(today: today) == .unpaid } ? .unpaid : .late
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(openDues.map(\.remaining).sum().formatted)
-                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(worst.tint)
                             .monospacedDigit()
                         StatusPill(status: worst.display)
@@ -74,7 +74,7 @@ private struct TenantRow: View {
                 }
             }
         }
-        .glassCard(cornerRadius: 22, padding: 14)
+        .loyoCard(padding: 14)
         .accessibilityElement(children: .combine)
     }
 }

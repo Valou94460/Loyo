@@ -10,7 +10,7 @@ struct SettingsView: View {
             Form {
                 Section {
                     HStack(spacing: 14) {
-                        IconTile(systemImage: environment.syncState.symbol, gradient: syncGradient, size: 44)
+                        IconTile(systemImage: environment.syncState.symbol, tint: environment.syncState.isHealthy ? .loyoPaid : .loyoPartial, size: 44)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Synchronisation")
                                 .font(.headline)
@@ -57,12 +57,6 @@ struct SettingsView: View {
             .loyoScreenBackground()
             .navigationTitle("Réglages")
         }
-    }
-
-    private var syncGradient: LinearGradient {
-        environment.syncState.isHealthy
-            ? LoyoGradient.property(.commercial)
-            : LoyoGradient.expense(.loanCosts)
     }
 }
 

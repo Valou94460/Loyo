@@ -14,7 +14,6 @@ extension View {
             }
         }
         .environment(environment)
-        .fontDesign(.rounded)
-        .tint(Color.loyoCoral)
+        .tint(Color.loyoAccent)
     }
 }

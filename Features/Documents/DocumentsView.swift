@@ -18,7 +18,7 @@ struct DocumentsView: View {
                 } else {
                     List(documents) { document in
                         DocumentRow(document: document)
-                            .listRowBackground(GlassRowBackground())
+                            .listRowBackground(Color.loyoSurface)
                     }
                     .listStyle(.insetGrouped)
                 }
@@ -34,7 +34,7 @@ private struct DocumentRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            IconTile(systemImage: document.kind.symbol, gradient: LoyoGradient.property(.apartment), size: 40)
+            IconTile(systemImage: document.kind.symbol)
             VStack(alignment: .leading, spacing: 3) {
                 Text(document.title)
                     .font(.subheadline.weight(.semibold))

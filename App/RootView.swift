@@ -20,8 +20,7 @@ struct RootView: View {
                 StoreUnavailableView(message: environment.startupErrorMessage)
             }
         }
-        .fontDesign(.rounded)
-        .tint(Color.loyoCoral)
+        .tint(Color.loyoAccent)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 environment.refreshSchedules()

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Carte « verre dépoli » : matériau translucide, liseré lumineux et ombre douce.
-struct GlassCardModifier: ViewModifier {
-    var cornerRadius: CGFloat = 24
+/// Carte blanche à fin liseré : la surface de base de l'app.
+struct LoyoCardModifier: ViewModifier {
+    var cornerRadius: CGFloat = 16
     var padding: CGFloat = 16
 
     @Environment(\.colorScheme) private var colorScheme
@@ -12,93 +12,98 @@ struct GlassCardModifier: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: shape)
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [.white.opacity(colorScheme == .dark ? 0.22 : 0.85), .white.opacity(0.05)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-            }
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.07), radius: 18, y: 8)
-    }
-}
-
-/// Carte colorée (dégradé + grain + grand pictogramme en filigrane).
-struct GradientCard<Content: View>: View {
-    var gradient: LinearGradient
-    var watermark: String?
-    var cornerRadius: CGFloat = 26
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        content
-            .foregroundStyle(.white)
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                ZStack(alignment: .bottomTrailing) {
-                    gradient
-                    if let watermark {
-                        Image(systemName: watermark)
-                            .font(.system(size: 120, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.13))
-                            .rotationEffect(.degrees(-12))
-                            .offset(x: 26, y: 30)
-                            .accessibilityHidden(true)
-                    }
-                    GrainOverlay(opacity: 0.22)
-                }
-                .clipShape(shape)
-            }
-            .overlay { shape.strokeBorder(.white.opacity(0.25), lineWidth: 1) }
-            .shadow(color: .black.opacity(0.18), radius: 20, y: 10)
+            .background(Color.loyoSurface, in: shape)
+            .overlay { shape.strokeBorder(Color.loyoLine, lineWidth: 1) }
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.04), radius: 6, y: 2)
     }
 }
 
 extension View {
-    func glassCard(cornerRadius: CGFloat = 24, padding: CGFloat = 16) -> some View {
-        modifier(GlassCardModifier(cornerRadius: cornerRadius, padding: padding))
+    func loyoCard(cornerRadius: CGFloat = 16, padding: CGFloat = 16) -> some View {
+        modifier(LoyoCardModifier(cornerRadius: cornerRadius, padding: padding))
     }
 }
 
-/// Titre de section avec action facultative.
-struct SectionHeader: View {
-    let title: LocalizedStringKey
-    var systemImage: String?
+/// Carte pleine couleur d'accent, texte blanc : un seul élément fort par écran (chiffre du mois).
+struct HeroCard<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: 8) {
-            if let systemImage {
-                Image(systemName: systemImage)
-                    .foregroundStyle(.loyoAccent)
-            }
-            Text(title)
-                .font(.title3.weight(.bold))
-            Spacer()
-        }
-        .accessibilityAddTraits(.isHeader)
-        .padding(.top, 8)
+        content
+            .foregroundStyle(.white)
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                colorScheme == .dark ? Color(hex: 0x1E3A8A) : Color(hex: 0x2563EB),
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
+            .shadow(color: Color(hex: 0x2563EB).opacity(colorScheme == .dark ? 0 : 0.22), radius: 14, y: 6)
     }
 }
 
-/// Pastille de statut d'échéance.
+/// Barre de progression fine et arrondie.
+struct ProgressBar: View {
+    let progress: Double
+    var tint: Color = .white
+    var track: Color = .white.opacity(0.25)
+    var height: CGFloat = 8
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(track)
+                Capsule()
+                    .fill(tint)
+                    .frame(width: proxy.size.width * max(0, min(progress, 1)))
+                    .animation(.spring(duration: 0.6), value: progress)
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Titre de section, avec lien facultatif à droite.
+struct SectionHeader: View {
+    let title: LocalizedStringKey
+    var actionTitle: LocalizedStringKey?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.headline)
+            Spacer()
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .font(.subheadline)
+            }
+        }
+        .accessibilityAddTraits(.isHeader)
+        .padding(.top, 10)
+        .padding(.horizontal, 4)
+    }
+}
+
+/// Pastille de statut d'échéance : point de couleur + libellé sur fond teinté.
 struct StatusPill: View {
     let status: DueStatusDisplay
 
     var body: some View {
-        Label(status.label, systemImage: status.symbol)
-            .font(.caption.weight(.semibold))
-            .labelStyle(.titleAndIcon)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .foregroundStyle(status.tint)
-            .background(status.tint.opacity(0.14), in: Capsule())
-            .overlay { Capsule().strokeBorder(status.tint.opacity(0.25), lineWidth: 0.5) }
+        HStack(spacing: 5) {
+            Circle()
+                .fill(status.tint)
+                .frame(width: 6, height: 6)
+            Text(status.label)
+        }
+        .font(.caption.weight(.semibold))
+        .padding(.leading, 8)
+        .padding(.trailing, 9)
+        .padding(.vertical, 3)
+        .foregroundStyle(status.tint)
+        .background(status.tint.opacity(0.12), in: Capsule())
     }
 }
 
@@ -110,7 +115,7 @@ struct DueStatusDisplay {
 }
 
 /// Petite étiquette neutre (« 42 m² », « Meublé »…).
-struct Chip: View {
+struct Tag: View {
     let text: String
     var systemImage: String?
 
@@ -122,58 +127,40 @@ struct Chip: View {
             Text(text)
         }
         .font(.caption.weight(.medium))
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .background(.white.opacity(0.2), in: Capsule())
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Color.loyoUpcoming.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
 
-/// Pastille ronde avec initiales sur dégradé (avatar de locataire).
+/// Pastille ronde avec initiales (avatar de locataire).
 struct InitialsAvatar: View {
     let initials: String
-    var size: CGFloat = 44
+    var size: CGFloat = 40
 
     var body: some View {
         Text(initials)
-            .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
+            .font(.system(size: size * 0.36, weight: .semibold))
+            .foregroundStyle(Color.loyoAccent)
             .frame(width: size, height: size)
-            .background(LoyoGradient.sunset, in: Circle())
-            .overlay { Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1) }
+            .background(Color.loyoAccentSoft, in: Circle())
             .accessibilityHidden(true)
     }
 }
 
-/// Pictogramme sur pastille dégradée (catégories, types de documents).
+/// Pictogramme sur pastille teintée (catégories, types de documents).
 struct IconTile: View {
     let systemImage: String
-    var gradient: LinearGradient = LoyoGradient.sunset
+    var tint: Color = .loyoAccent
     var size: CGFloat = 40
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(.white)
+            .font(.system(size: size * 0.45, weight: .medium))
+            .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(gradient, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
             .accessibilityHidden(true)
-    }
-}
-
-/// Anneau de progression (encaissé / attendu).
-struct ProgressRing: View {
-    let progress: Double
-    var lineWidth: CGFloat = 10
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(.white.opacity(0.25), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: max(0.001, min(progress, 1)))
-                .stroke(.white, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.spring(duration: 0.8), value: progress)
-        }
     }
 }

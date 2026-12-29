@@ -31,12 +31,12 @@ struct DashboardView: View {
                             value: summary.cashFlow.formattedRounded,
                             caption: String(localized: "Après dépenses et prêts"),
                             systemImage: "arrow.up.arrow.down",
-                            tint: summary.cashFlow.isNegative ? .loyoLate : .loyoTeal
+                            tint: summary.cashFlow.isNegative ? .loyoLate : .loyoPaid
                         )
                     }
 
                     if !summary.overdue.isEmpty {
-                        SectionHeader(title: "À surveiller", systemImage: "bell.badge.fill")
+                        SectionHeader(title: "À surveiller")
                         VStack(spacing: 10) {
                             ForEach(summary.overdue.prefix(4)) { due in
                                 DueCardRow(due: due, today: today)
@@ -44,12 +44,12 @@ struct DashboardView: View {
                         }
                     }
 
-                    SectionHeader(title: "Prochaines échéances", systemImage: "calendar")
+                    SectionHeader(title: "Prochaines échéances")
                     if summary.upcoming.isEmpty {
                         Text("Aucune échéance dans les 5 prochaines semaines.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .glassCard()
+                            .loyoCard()
                     } else {
                         VStack(spacing: 10) {
                             ForEach(summary.upcoming.prefix(5)) { due in
@@ -58,9 +58,9 @@ struct DashboardView: View {
                         }
                     }
 
-                    SectionHeader(title: "Encaissements", systemImage: "chart.bar.fill")
+                    SectionHeader(title: "Encaissements")
                     CollectionChart(history: summary.history)
-                        .glassCard()
+                        .loyoCard()
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
@@ -79,43 +79,43 @@ struct DashboardView: View {
     }
 }
 
-/// Carte principale : encaissé vs attendu du mois, sur dégradé vif.
+/// Carte principale : encaissé vs attendu du mois.
 private struct MonthHeroCard: View {
     let summary: DashboardSummary
     let propertyCount: Int
 
     var body: some View {
-        GradientCard(gradient: LoyoGradient.sunset, watermark: "house.fill") {
-            HStack(alignment: .center, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(summary.period.title)
-                        .font(.subheadline.weight(.semibold))
-                        .opacity(0.85)
-                    Text(summary.collected.formattedRounded)
-                        .font(.system(.largeTitle, design: .rounded, weight: .heavy))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                    Text("encaissés sur \(summary.expected.formattedRounded) attendus")
-                        .font(.footnote.weight(.medium))
-                        .opacity(0.9)
-                    HStack(spacing: 6) {
-                        Chip(text: propertyCount == 1 ? "1 bien" : "\(propertyCount) biens", systemImage: "building.2")
-                        if summary.overdue.isEmpty {
-                            Chip(text: "À jour", systemImage: "checkmark.seal.fill")
-                        }
-                    }
-                    .padding(.top, 4)
-                }
-                Spacer(minLength: 0)
-                ZStack {
-                    ProgressRing(progress: summary.progress, lineWidth: 11)
+        let remaining = summary.expected - summary.collected
+        HeroCard {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(summary.period.title)
+                    .font(.subheadline.weight(.medium))
+                    .opacity(0.85)
+                Text(summary.collected.formattedRounded)
+                    .font(.system(size: 38, weight: .bold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .padding(.top, 6)
+                Text("encaissés sur \(summary.expected.formattedRounded) attendus")
+                    .font(.subheadline)
+                    .opacity(0.85)
+                ProgressBar(progress: summary.progress)
+                    .padding(.top, 16)
+                HStack {
                     Text("\(Int((min(summary.progress, 1) * 100).rounded())) %")
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .monospacedDigit()
+                    Spacer()
+                    if remaining.isPositive {
+                        Text("reste \(remaining.formattedRounded)")
+                    } else {
+                        Label("Tout est encaissé", systemImage: "checkmark")
+                    }
                 }
-                .frame(width: 92, height: 92)
+                .font(.footnote)
+                .monospacedDigit()
+                .opacity(0.9)
+                .padding(.top, 8)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -131,26 +131,28 @@ private struct MetricTile: View {
     let tint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(tint)
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(.title2, design: .rounded, weight: .bold))
+                .font(.title2.weight(.bold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .padding(.top, 8)
             Text(caption)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
+                .padding(.top, 2)
         }
-        .glassCard(cornerRadius: 22, padding: 14)
+        .loyoCard(padding: 14)
         .accessibilityElement(children: .combine)
     }
 }
@@ -163,7 +165,7 @@ struct DueCardRow: View {
     var body: some View {
         let status = due.status(today: today)
         HStack(spacing: 12) {
-            InitialsAvatar(initials: due.lease?.tenants?.first?.initials ?? "?", size: 42)
+            InitialsAvatar(initials: due.lease?.tenants?.first?.initials ?? "?")
             VStack(alignment: .leading, spacing: 3) {
                 Text(due.lease?.tenantNames ?? String(localized: "Sans locataire"))
                     .font(.subheadline.weight(.semibold))
@@ -176,12 +178,12 @@ struct DueCardRow: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 4) {
                 Text(due.remaining.formatted)
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                 StatusPill(status: status.display)
             }
         }
-        .glassCard(cornerRadius: 20, padding: 12)
+        .loyoCard(padding: 14)
         .accessibilityElement(children: .combine)
     }
 }
@@ -193,8 +195,8 @@ private struct CollectionChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 14) {
-                legend(color: .loyoUpcoming.opacity(0.35), text: "Attendu")
-                legend(color: .loyoCoral, text: "Encaissé")
+                legend(color: .loyoUpcoming.opacity(0.25), text: "Attendu")
+                legend(color: .loyoAccent, text: "Encaissé")
             }
             .font(.caption)
 
@@ -205,8 +207,8 @@ private struct CollectionChart: View {
                     width: .ratio(0.62),
                     stacking: .unstacked
                 )
-                .foregroundStyle(Color.loyoUpcoming.opacity(0.28))
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .foregroundStyle(Color.loyoUpcoming.opacity(0.16))
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
 
                 BarMark(
                     x: .value("Mois", bar.period.shortMonth),
@@ -214,8 +216,8 @@ private struct CollectionChart: View {
                     width: .ratio(0.62),
                     stacking: .unstacked
                 )
-                .foregroundStyle(LoyoGradient.sunset)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .foregroundStyle(Color.loyoAccent)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
             .chartYAxis {
                 AxisMarks(position: .leading) { value in

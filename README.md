@@ -46,6 +46,6 @@ La démo utilise une base locale séparée, jamais envoyée sur iCloud.
 | `Models` | Entités SwiftData (schéma versionné, compatible CloudKit) |
 | `Services` | Persistance, génération des échéances, données de démo |
 | `Features` | Écrans par onglet |
-| `Shared` | Design system (fonds texturés, cartes, couleurs), composants, formatage |
+| `Shared` | Design system (couleurs, cartes, pastilles de statut), composants, formatage |
 | `Resources` | Icône, couleurs, String Catalog |
 | `docs/PLAN.md` | Plan technique et décisions |

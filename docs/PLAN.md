@@ -264,7 +264,7 @@ Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto d
 | Bail commercial | Suivi des loyers uniquement, pas de modèle PDF |
 | Pièces jointes | SwiftData `externalStorage`, synchronisé par CloudKit |
 | `remove_ads` | 6,99 € |
-| Direction artistique | Fonds texturés (dégradé maillé animé + grain Metal), cartes en verre dépoli, cartes dégradées par type de bien, typographie arrondie, palette corail / violet |
+| Direction artistique | Épurée : fond gris très clair (noir en mode sombre), cartes blanches à fin liseré, un seul bleu d'accent (`#2563EB`), couleurs vives réservées aux statuts, police système, aucun dégradé ni texture |
 | Simplicité | Principe n° 1 : assistants en une question à la fois, pré-remplissage depuis les fiches, contrôles juridiques automatiques |
 | Rédaction de documents | Rubrique « Rédiger » dans l'onglet Documents : contrat de location (vide / meublé), état des lieux, inventaire, quittance, révision, courriers — PDF, signature sur l'iPhone, envoi |
 | Identifiant d'app | Provisoire `fr.loyo.app`, à remplacer dans `Config/Local.xcconfig` |
