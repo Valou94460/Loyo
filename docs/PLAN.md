@@ -17,6 +17,23 @@ L'app s'adresse à des particuliers, pas à des professionnels de l'immobilier. 
 
 ---
 
+## Feuille de route
+
+| Version | Contenu | Difficulté |
+|---|---|---|
+| **V1 : lancement** | Biens, locataires, loyers, quittances et reçus, révision IRL, rappels, export | Faible |
+| **V2 : gestion complète** | Régularisation des charges, dépenses avec photo des factures, états des lieux avec photos et signature sur l'écran | Moyenne |
+| **V3 : argent et fiscalité** | Aide à la déclaration (location nue, puis meublée), simulations de rendement et de revente | Élevée : règles à revoir chaque année |
+| **V4 : parité avec Rentila** | Modèles de baux, connexion bancaire, location saisonnière, Android | Très élevée : juriste, prestataire agréé, coûts mensuels |
+
+Conséquences sur ce plan :
+- **Le modèle de données reste complet dès la V1** (`LoyoSchemaV1`, 21 entités) : les entités des versions suivantes (états des lieux, régularisations, dépenses…) existent mais ne sont pas encore exposées. Cela évite des migrations CloudKit, où seuls les ajouts sont permis une fois en production.
+- **La publicité et l'achat « Supprimer les publicités » font partie de la V1** : c'est le modèle de financement de l'app dès sa sortie.
+- **En V1, l'onglet Documents** propose quittances, reçus, courrier de révision IRL et relance amiable, et range les documents. L'état des lieux arrive en V2 et la rédaction de baux en V4 (le modèle `docs/modeles/Contrat_de_location_logement_vide.docx` en sera la base, après relecture par un juriste).
+- **V4, points d'architecture à trancher le moment venu** : la connexion bancaire passe par un prestataire agréé (DSP2), avec un abonnement et sans doute un serveur, ce qui rompt le principe « aucun serveur » ; Android est incompatible avec SwiftData + CloudKit et demandera une autre synchronisation.
+
+---
+
 ## 0. Décisions d'architecture structurantes
 
 | # | Décision | Pourquoi |
@@ -195,14 +212,14 @@ Catégories (mappées sur la 2044 via `Tax/AAAA.json`) : frais de gestion / hono
 - Régularisation des charges : sélection des dépenses récupérables, solde, décompte PDF.
 
 ### Documents (sélecteur **Rédiger** | Mes documents)
-**Rédiger** est la rubrique ouverte par défaut : de grandes cartes, une par document, et en tête le brouillon en cours (« Reprendre : bail — T2 Croix-Rousse, étape 4 sur 6 »). *Aucune pub dans toute la rubrique.*
-- **Contrat de location** (vide ou meublé) — assistant en 6 étapes : 1. Logement (choix du bien, tout est repris de sa fiche) · 2. Locataire(s) et garant · 3. Loyer et charges · 4. Dates et durée · 5. Clauses (les cas « le cas échéant » ne sont posés que s'ils s'appliquent) · 6. Vérification. Contrôles en direct : dépôt de garantie (1 mois vide / 2 mois meublé), DPE G interdit, gel du loyer F/G, encadrement du loyer (loyer de référence demandé seulement dans les communes concernées), plafonds d'honoraires. Résultat : PDF conforme au contrat type (décret 2015-587), notice d'information et annexes jointes automatiquement, puis signature et envoi. Le bail créé alimente directement le suivi des loyers.
-- **État des lieux** (entrée ou sortie) — pièce par pièce, pièces proposées selon le type de bien ; pour chaque élément, l'état en un toucher (Neuf / Bon / Usé / Mauvais), une photo et un commentaire facultatifs ; relevés des compteurs et remise des clés. L'état des lieux de sortie part de celui d'entrée : seules les différences sont à saisir, et la comparaison est générée. Fonctionne hors ligne.
-- **Inventaire du mobilier** (meublé) — liste pré-remplie avec les éléments obligatoires du décret 2015-981.
-- **Quittance de loyer** — en un geste depuis un paiement, ou ici pour une période choisie.
-- **Révision du loyer** — calcul IRL fait par l'app, courrier prêt à envoyer.
-- **Autres courriers** — relance amiable, attestation de loyer, reçu et restitution du dépôt de garantie, solde de tout compte.
-- **Fin de chaque assistant** : aperçu du PDF, coche « Vérifié », signature au doigt de chaque partie sur l'iPhone (PencilKit), puis « Envoyer par e-mail » ou « Partager ». Le document signé est rangé automatiquement dans *Mes documents* et sur la fiche du bail.
+**Rédiger** est la rubrique ouverte par défaut : de grandes cartes, une par document (chacune arrive avec la version indiquée), et en tête le brouillon en cours (« Reprendre : bail — T2 Croix-Rousse, étape 4 sur 6 »). *Aucune pub dans toute la rubrique.*
+- **Contrat de location** (vide ou meublé) — *V4* — assistant en 6 étapes : 1. Logement (choix du bien, tout est repris de sa fiche) · 2. Locataire(s) et garant · 3. Loyer et charges · 4. Dates et durée · 5. Clauses (les cas « le cas échéant » ne sont posés que s'ils s'appliquent) · 6. Vérification. Contrôles en direct : dépôt de garantie (1 mois vide / 2 mois meublé), DPE G interdit, gel du loyer F/G, encadrement du loyer (loyer de référence demandé seulement dans les communes concernées), plafonds d'honoraires. Résultat : PDF conforme au contrat type (décret 2015-587), notice d'information et annexes jointes automatiquement, puis signature et envoi. Le bail créé alimente directement le suivi des loyers.
+- **État des lieux** (entrée ou sortie) — *V2* — pièce par pièce, pièces proposées selon le type de bien ; pour chaque élément, l'état en un toucher (Neuf / Bon / Usé / Mauvais), une photo et un commentaire facultatifs ; relevés des compteurs et remise des clés. L'état des lieux de sortie part de celui d'entrée : seules les différences sont à saisir, et la comparaison est générée. Fonctionne hors ligne.
+- **Inventaire du mobilier** (meublé) — *V2* — liste pré-remplie avec les éléments obligatoires du décret 2015-981.
+- **Quittance de loyer** et reçu — *V1* — en un geste depuis un paiement, ou ici pour une période choisie.
+- **Révision du loyer** — *V1* — calcul IRL fait par l'app, courrier prêt à envoyer.
+- **Autres courriers** — relance amiable (*V1*) ; attestation de loyer, restitution du dépôt de garantie, solde de tout compte (*V2*).
+- **Fin de chaque assistant** : aperçu du PDF, puis « Envoyer par e-mail » ou « Partager » (*V1*) ; à partir de la V2, coche « Vérifié » et signature au doigt de chaque partie sur l'iPhone (PencilKit). Le document signé est rangé automatiquement dans *Mes documents* et sur la fiche du bail.
 
 **Mes documents** : bibliothèque filtrable (type, bien, locataire, expirant bientôt) (bannière), scanner (VisionKit).
 
@@ -271,12 +288,28 @@ Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto d
 
 ## 8. Avancement
 
+**V1 : lancement**
 - [x] 1. Plan
 - [x] 2. Socle : projet XcodeGen, SwiftData + CloudKit (schéma v1 complet, 21 entités), onglets, design system, données de démo, tableau de bord en lecture
-- [ ] 3. Biens, locataires, baux (création / modification / archivage, fiches détaillées)
-- [ ] 4. Loyers, paiements, quittances PDF, e-mail
-- [ ] 5. Relances, révision IRL, régularisation des charges, notifications
-- [ ] 6. Rubrique « Rédiger » : contrat de location (vide / meublé), état des lieux entrée / sortie, inventaire, courriers, signature
-- [ ] 7. Comptabilité, aide 2044, exports
-- [ ] 8. Publicité et achat « Supprimer les publicités »
-- [ ] 9. Finitions : widget, Face ID, accessibilité, Privacy Manifest, politique de confidentialité, fiche App Store
+- [ ] 3. Biens, locataires, baux (saisie, modification, archivage, fiches détaillées)
+- [ ] 4. Loyers et paiements, quittances et reçus PDF, envoi par e-mail
+- [ ] 5. Révision IRL (calcul, blocage DPE F/G, courrier) et rappels (notifications d'échéance et de retard, relance amiable)
+- [ ] 6. Export : CSV et PDF des loyers, sauvegarde complète (JSON + PDF)
+- [ ] 7. Publicité et achat « Supprimer les publicités »
+- [ ] 8. Finitions de lancement : Face ID, accessibilité, Privacy Manifest, politique de confidentialité, fiche App Store
+
+**V2 : gestion complète**
+- [ ] Dépenses avec photo des factures (scanner), prêts et travaux, cash-flow sur l'accueil
+- [ ] Régularisation annuelle des charges et décompte PDF
+- [ ] États des lieux d'entrée et de sortie avec photos, comparaison, inventaire du mobilier, signature sur l'écran
+- [ ] Bibliothèque de documents, courriers (attestation, dépôt de garantie, solde de tout compte), widget
+
+**V3 : argent et fiscalité**
+- [ ] Aide à la déclaration 2044 (location nue), puis récapitulatif micro-BIC / LMNP (meublé), paramètres fiscaux par année
+- [ ] Simulations de rendement et de revente
+
+**V4 : parité avec Rentila**
+- [ ] Modèles de baux relus par un juriste (assistant de rédaction et signature)
+- [ ] Connexion bancaire (prestataire agréé)
+- [ ] Location saisonnière
+- [ ] Android

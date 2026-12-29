@@ -12,7 +12,7 @@ statuts colorés) en attendant de pouvoir lancer l'app sur un Mac. Elles seront 
 |---|---|---|
 | ![](locataires.png) | ![](finances.png) | ![](documents.png) |
 
-### Rubrique « Rédiger » (étape 6)
+### Rubrique « Rédiger » (vision cible : quittances et révision en V1, état des lieux en V2, contrat en V4)
 
 | Rédiger | Contrat : une question à la fois | État des lieux | Signature et envoi |
 |---|---|---|---|
