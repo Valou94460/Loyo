@@ -4,6 +4,19 @@ Statut : **validé** (étape 1). Avancement : étape 2 (socle) livrée — voir 
 
 ---
 
+## Principe n° 1 : la simplicité
+
+L'app s'adresse à des particuliers, pas à des professionnels de l'immobilier. Chaque écran est jugé à cette aune.
+
+- **Une seule action principale par écran**, en gros bouton en bas (« Continuer », « Encaisser », « Envoyer »).
+- **Des assistants, pas des formulaires** : une question à la fois, en français courant (« Combien demandez-vous chaque mois ? »), avec une barre de progression et un brouillon enregistré automatiquement (« Plus tard » reprend où l'on s'est arrêté).
+- **Rien n'est saisi deux fois** : bailleur, bien, locataire, loyer et DPE sont repris des fiches ; un document se pré-remplit tout seul.
+- **On ne montre que ce qui concerne l'utilisateur** : les clauses « le cas échéant » disparaissent quand elles ne s'appliquent pas (colocation si un seul locataire, encadrement du loyer hors zone concernée, inventaire si logement vide…).
+- **La loi est vérifiée pour lui** : contrôle en direct (dépôt de garantie, DPE F/G, plafonds d'honoraires…), expliqué en une phrase sous le champ, jamais par un renvoi à un article.
+- **Valeurs par défaut sûres** : tout champ a une proposition raisonnable ; les réglages avancés restent repliés.
+
+---
+
 ## 0. Décisions d'architecture structurantes
 
 | # | Décision | Pourquoi |
@@ -181,12 +194,19 @@ Catégories (mappées sur la 2044 via `Tax/AAAA.json`) : frais de gestion / hono
 - Révision IRL (depuis la fiche bail ou l'alerte) : calcul, blocage DPE F/G, courrier PDF.
 - Régularisation des charges : sélection des dépenses récupérables, solde, décompte PDF.
 
-### Documents
-- Bibliothèque filtrable (type, bien, locataire, expirant bientôt) (bannière).
-- Menu « Générer » : bail (vide, meublé, parking), état des lieux, inventaire, attestation de loyer, reçu du dépôt, solde de tout compte, courriers.
-- **État des lieux** : pièces → éléments → état/photos → signatures ; comparaison entrée/sortie. *Aucune pub.*
-- Écran de signature (PencilKit). *Aucune pub.*
-- Scanner (VisionKit).
+### Documents (sélecteur **Rédiger** | Mes documents)
+**Rédiger** est la rubrique ouverte par défaut : de grandes cartes, une par document, et en tête le brouillon en cours (« Reprendre : bail — T2 Croix-Rousse, étape 4 sur 6 »). *Aucune pub dans toute la rubrique.*
+- **Contrat de location** (vide ou meublé) — assistant en 6 étapes : 1. Logement (choix du bien, tout est repris de sa fiche) · 2. Locataire(s) et garant · 3. Loyer et charges · 4. Dates et durée · 5. Clauses (les cas « le cas échéant » ne sont posés que s'ils s'appliquent) · 6. Vérification. Contrôles en direct : dépôt de garantie (1 mois vide / 2 mois meublé), DPE G interdit, gel du loyer F/G, encadrement du loyer (loyer de référence demandé seulement dans les communes concernées), plafonds d'honoraires. Résultat : PDF conforme au contrat type (décret 2015-587), notice d'information et annexes jointes automatiquement, puis signature et envoi. Le bail créé alimente directement le suivi des loyers.
+- **État des lieux** (entrée ou sortie) — pièce par pièce, pièces proposées selon le type de bien ; pour chaque élément, l'état en un toucher (Neuf / Bon / Usé / Mauvais), une photo et un commentaire facultatifs ; relevés des compteurs et remise des clés. L'état des lieux de sortie part de celui d'entrée : seules les différences sont à saisir, et la comparaison est générée. Fonctionne hors ligne.
+- **Inventaire du mobilier** (meublé) — liste pré-remplie avec les éléments obligatoires du décret 2015-981.
+- **Quittance de loyer** — en un geste depuis un paiement, ou ici pour une période choisie.
+- **Révision du loyer** — calcul IRL fait par l'app, courrier prêt à envoyer.
+- **Autres courriers** — relance amiable, attestation de loyer, reçu et restitution du dépôt de garantie, solde de tout compte.
+- **Fin de chaque assistant** : aperçu du PDF, coche « Vérifié », signature au doigt de chaque partie sur l'iPhone (PencilKit), puis « Envoyer par e-mail » ou « Partager ». Le document signé est rangé automatiquement dans *Mes documents* et sur la fiche du bail.
+
+**Mes documents** : bibliothèque filtrable (type, bien, locataire, expirant bientôt) (bannière), scanner (VisionKit).
+
+Raccourcis : « Rédiger un document » depuis la fiche d'un bien, d'un locataire ou d'un bail, avec le document déjà pré-rempli.
 
 ### Réglages
 Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto des quittances, notifications, Face ID / Touch ID, table IRL, export complet (JSON + PDF), suppression de toutes les données, confidentialité et consentement pub (rouvrir UMP), « Supprimer les publicités » / restaurer, mentions légales, données de démo (Debug).
@@ -245,6 +265,8 @@ Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto d
 | Pièces jointes | SwiftData `externalStorage`, synchronisé par CloudKit |
 | `remove_ads` | 6,99 € |
 | Direction artistique | Fonds texturés (dégradé maillé animé + grain Metal), cartes en verre dépoli, cartes dégradées par type de bien, typographie arrondie, palette corail / violet |
+| Simplicité | Principe n° 1 : assistants en une question à la fois, pré-remplissage depuis les fiches, contrôles juridiques automatiques |
+| Rédaction de documents | Rubrique « Rédiger » dans l'onglet Documents : contrat de location (vide / meublé), état des lieux, inventaire, quittance, révision, courriers — PDF, signature sur l'iPhone, envoi |
 | Identifiant d'app | Provisoire `fr.loyo.app`, à remplacer dans `Config/Local.xcconfig` |
 
 ## 8. Avancement
@@ -254,7 +276,7 @@ Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto d
 - [ ] 3. Biens, locataires, baux (création / modification / archivage, fiches détaillées)
 - [ ] 4. Loyers, paiements, quittances PDF, e-mail
 - [ ] 5. Relances, révision IRL, régularisation des charges, notifications
-- [ ] 6. Documents juridiques, état des lieux, signature
+- [ ] 6. Rubrique « Rédiger » : contrat de location (vide / meublé), état des lieux entrée / sortie, inventaire, courriers, signature
 - [ ] 7. Comptabilité, aide 2044, exports
 - [ ] 8. Publicité et achat « Supprimer les publicités »
 - [ ] 9. Finitions : widget, Face ID, accessibilité, Privacy Manifest, politique de confidentialité, fiche App Store

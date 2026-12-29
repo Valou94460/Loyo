@@ -12,3 +12,9 @@ en attendant de pouvoir lancer l'app sur un Mac. Elles seront remplacées par de
 | Locataires | Finances | Documents |
 |---|---|---|
 | ![](locataires.png) | ![](finances.png) | ![](documents.png) |
+
+### Rubrique « Rédiger » (étape 6)
+
+| Rédiger | Contrat : une question à la fois | État des lieux | Signature et envoi |
+|---|---|---|---|
+| ![](rediger.png) | ![](bail-etape.png) | ![](etat-des-lieux.png) | ![](signature.png) |
