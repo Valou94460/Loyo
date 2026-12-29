@@ -28,7 +28,7 @@ L'app s'adresse à des particuliers, pas à des professionnels de l'immobilier. 
 
 Conséquences sur ce plan :
 - **Le modèle de données reste complet dès la V1** (`LoyoSchemaV1`, 21 entités) : les entités des versions suivantes (états des lieux, régularisations, dépenses…) existent mais ne sont pas encore exposées. Cela évite des migrations CloudKit, où seuls les ajouts sont permis une fois en production.
-- **La publicité et l'achat « Supprimer les publicités » font partie de la V1** : c'est le modèle de financement de l'app dès sa sortie.
+- **La publicité et l'abonnement « Loyo sans publicité » (19,99 € par an) font partie de la V1** : c'est le modèle de financement de l'app dès sa sortie. Toutes les fonctions restent gratuites ; l'abonnement ne retire que la publicité.
 - **En V1, l'onglet Documents** propose quittances, reçus, courrier de révision IRL et relance amiable, et range les documents. L'état des lieux arrive en V2 et la rédaction de baux en V4 (le modèle `docs/modeles/Contrat_de_location_logement_vide.docx` en sera la base, après relecture par un juriste).
 - **V4, points d'architecture à trancher le moment venu** : la connexion bancaire passe par un prestataire agréé (DSP2), avec un abonnement et sans doute un serveur, ce qui rompt le principe « aucun serveur » ; Android est incompatible avec SwiftData + CloudKit et demandera une autre synchronisation.
 
@@ -89,7 +89,7 @@ Loyo/
 │  ├─ MailService/                # MFMailCompose + feuille de partage
 │  ├─ ScanService/                # VisionKit
 │  ├─ AdManager/                  # @Observable singleton, BannerAdView, NativeAdCard, consentement UMP/ATT
-│  ├─ StoreService/               # StoreKit 2, remove_ads
+│  ├─ StoreService/               # StoreKit 2, abonnement annuel « sans publicité »
 │  ├─ SecurityService/            # LocalAuthentication
 │  ├─ ExportService/              # JSON, CSV, ZIP
 │  └─ DemoData/                   # #if DEBUG
@@ -226,7 +226,7 @@ Catégories (mappées sur la 2044 via `Tax/AAAA.json`) : frais de gestion / hono
 Raccourcis : « Rédiger un document » depuis la fiche d'un bien, d'un locataire ou d'un bail, avec le document déjà pré-rempli.
 
 ### Réglages
-Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto des quittances, notifications, Face ID / Touch ID, table IRL, export complet (JSON + PDF), suppression de toutes les données, confidentialité et consentement pub (rouvrir UMP), « Supprimer les publicités » / restaurer, mentions légales, données de démo (Debug).
+Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto des quittances, notifications, Face ID / Touch ID, table IRL, export complet (JSON + PDF), suppression de toutes les données, confidentialité et consentement pub (rouvrir UMP), abonnement « Loyo sans publicité » (souscrire, gérer, restaurer), mentions légales, données de démo (Debug).
 
 ### Autres surfaces
 Écran de verrouillage biométrique (sans pub) · Widget petit (encaissé/attendu) et moyen (+ nombre et montant des impayés).
@@ -240,8 +240,12 @@ Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto d
 | Listes (biens, locataires, échéances, paiements, dépenses, documents) | ✅ | — | — | — |
 | Accueil | — | ✅ (1 max) | — | — |
 | Après génération/envoi d'un PDF | — | — | ✅ (≥ 5 min d'écart, ≤ 3/jour, jamais au lancement) | — |
-| Réglages → « Masquer 24 h » | — | — | — | ✅ |
+| Réglages → « Masquer 24 h » (voir règles ci-dessous) | — | — | — | ✅ |
 | Saisie, signature, état des lieux, verrou, onboarding, aperçus PDF | ❌ | ❌ | ❌ | ❌ |
+
+**Deux façons d'être tranquille :**
+- **Abonnement « Loyo sans publicité »** — 19,99 € par an, renouvelable automatiquement, résiliable à tout moment depuis les réglages de l'App Store. Il retire toute la publicité sur tous les appareils du même compte Apple (« Restaurer »). Seul moyen de supprimer la publicité durablement.
+- **Vidéo récompensée « Masquer 24 h »** — une vidéo regardée en entier = 24 h sans bannière, sans carte sponsorisée ni interstitiel. Pour qu'elle rapporte plus qu'elle ne coûte et ne remplace pas l'abonnement : non cumulable (pas de 48 h avec deux vidéos), une fois par jour au maximum, proposée seulement depuis les Réglages ou quand les 24 h se terminent, jamais au lancement ; chaque proposition rappelle l'abonnement à côté. Si l'annonceur ne fournit pas de vidéo, rien n'est accordé.
 
 `AdFrequencyPolicy` (LoyoCore, horloge injectée, testé) décide ; `AdManager` exécute. Aucune donnée métier n'atteint le SDK (pas de ciblage par mots-clés, pas de `contentURL`).
 
@@ -280,10 +284,10 @@ Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto d
 | Onglet financier | « Finances » : Échéances, Paiements, Dépenses, Bilan |
 | Bail commercial | Suivi des loyers uniquement, pas de modèle PDF |
 | Pièces jointes | SwiftData `externalStorage`, synchronisé par CloudKit |
-| `remove_ads` | 6,99 € |
+| Sans publicité ✅ | Abonnement annuel renouvelable `fr.loyo.noads.yearly` à 19,99 € par an (remplace l'achat unique à 6,99 €) |
 | Direction artistique ✅ | Épurée : fond gris très clair (noir en mode sombre), cartes blanches à fin liseré, un seul bleu d'accent (`#2563EB`), couleurs vives réservées aux statuts, police système, aucun dégradé ni texture |
 | Feuille de route ✅ | V1 lancement · V2 gestion complète · V3 argent et fiscalité · V4 parité avec Rentila (voir « Feuille de route ») |
-| Publicité ✅ | Dès la V1, avec l'achat « Supprimer les publicités » |
+| Publicité ✅ | Dès la V1, avec l'abonnement « Loyo sans publicité » |
 | Simplicité | Principe n° 1 : assistants en une question à la fois, pré-remplissage depuis les fiches, contrôles juridiques automatiques |
 | Rédaction de documents | Rubrique « Rédiger » dans l'onglet Documents : contrat de location (vide / meublé), état des lieux, inventaire, quittance, révision, courriers — PDF, signature sur l'iPhone, envoi |
 | Identifiant d'app | Provisoire `fr.loyo.app`, à remplacer dans `Config/Local.xcconfig` |
@@ -297,7 +301,7 @@ Profil bailleur(s), signature, logo, jour d'échéance par défaut, envoi auto d
 - [ ] 4. Loyers et paiements, quittances et reçus PDF, envoi par e-mail
 - [ ] 5. Révision IRL (calcul, blocage DPE F/G, courrier) et rappels (notifications d'échéance et de retard, relance amiable)
 - [ ] 6. Export : CSV et PDF des loyers, sauvegarde complète (JSON + PDF)
-- [ ] 7. Publicité et achat « Supprimer les publicités »
+- [ ] 7. Publicité, vidéo récompensée « Masquer 24 h » et abonnement « Loyo sans publicité »
 - [ ] 8. Finitions de lancement : Face ID, accessibilité, Privacy Manifest, politique de confidentialité, fiche App Store
 
 **V2 : gestion complète**
